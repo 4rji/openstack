@@ -1,107 +1,109 @@
 # OpenStack Lab Portal
 
-Portal para desplegar laboratorios de práctica (estilo CCDC) sobre OpenStack. Funciona como aplicación web y como aplicación de escritorio con Electron, usando el mismo frontend.
+**English** | [Español](README.es.md)
 
-El flujo para el usuario es simple: **iniciar sesión → elegir un lab del catálogo → desplegar → usar → destruir**, sin exponer Horizon ni credenciales de OpenStack.
+Portal for deploying CCDC-style practice labs on OpenStack. It runs as a web app and as an Electron desktop app, both using the same frontend.
 
-![Topología de referencia del laboratorio](lab-portal/topology.png)
+The user flow is simple: **log in → pick a lab from the catalog → deploy → use → destroy**, without exposing Horizon or OpenStack credentials.
 
-## Arquitectura
+![Reference lab topology](lab-portal/topology.png)
+
+## Architecture
 
 ```text
-Navegador web  o  App Electron
+Web browser  or  Electron app
               │
               ▼
-     Backend API (Express)          ← única pieza que habla con OpenStack
+     Backend API (Express)          ← the only component that talks to OpenStack
               │
               ▼
   OpenStack: Keystone, Heat, Nova, Neutron, Glance
 ```
 
-- **Electron solo carga la UI.** No contiene lógica ni credenciales de OpenStack (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`).
-- **El backend es dueño de todo el acceso a la nube.** Las credenciales viven en variables de entorno del servidor.
-- **Proveedores intercambiables** (`LAB_PROVIDER`):
-  - `mock`: simula despliegues en memoria; no requiere OpenStack. Es el valor por defecto.
-  - `openstack`: se autentica en Keystone y crea stacks en Heat, o servidores directos en Nova si Heat no está disponible.
+- **Electron only loads the UI.** It contains no OpenStack logic or credentials (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`).
+- **The backend owns all cloud access.** Credentials live in server-side environment variables.
+- **Swappable providers** (`LAB_PROVIDER`):
+  - `mock`: simulates deployments in memory; no OpenStack required. This is the default.
+  - `openstack`: authenticates with Keystone and creates Heat stacks, or direct Nova servers when Heat is unavailable.
 
-## Estructura del repositorio
+## Repository Layout
 
 ```text
 .
-├── AGENTS.md                              # Guía para colaboradores y agentes
-├── openstack-lab-portal-instructions.md   # Brief de producto y arquitectura
+├── AGENTS.md                              # Contributor and agent guidelines
+├── openstack-lab-portal-instructions.md   # Product and architecture brief
 └── lab-portal/
     ├── backend/
     │   ├── src/
-    │   │   ├── server.js                  # API Express
-    │   │   ├── users.js                   # Usuarios y sesiones de desarrollo
-    │   │   ├── catalog/labs.js            # Catálogo de labs y guías de hardening
-    │   │   └── providers/                 # MockLabProvider y OpenStackHeatProvider
-    │   └── scripts/test.js                # Pruebas del backend
+    │   │   ├── server.js                  # Express API
+    │   │   ├── users.js                   # Development users and sessions
+    │   │   ├── catalog/labs.js            # Lab catalog and hardening guides
+    │   │   └── providers/                 # MockLabProvider and OpenStackHeatProvider
+    │   └── scripts/test.js                # Backend tests
     ├── frontend/                          # React 19 + Vite
-    ├── electron/                          # main.cjs y preload.cjs
-    ├── heat-templates/                    # Plantillas Heat permitidas
-    ├── kill_chain_checklist-Oct2026.md    # Checklist base de las guías de hardening
-    ├── .env.example                       # Variables de entorno de ejemplo
-    └── package.json                       # Workspaces npm y scripts
+    ├── electron/                          # main.cjs and preload.cjs
+    ├── heat-templates/                    # Allowed Heat templates
+    ├── kill_chain_checklist-Oct2026.md    # Source checklist for the hardening guides
+    ├── .env.example                       # Example environment variables
+    └── package.json                       # npm workspaces and scripts
 ```
 
-## Requisitos
+## Requirements
 
-- Node.js **22.12** o superior.
+- Node.js **22.12** or newer.
 - npm.
-- OpenStack es opcional: con el proveedor `mock` todo funciona en local.
+- OpenStack is optional: with the `mock` provider everything runs locally.
 
-## Inicio rápido
+## Quick Start
 
 ```bash
 cd lab-portal
 npm install
-cp .env.example .env     # opcional; por defecto usa LAB_PROVIDER=mock
-npm run dev              # API en :3001 y web en :5173
+cp .env.example .env     # optional; defaults to LAB_PROVIDER=mock
+npm run dev              # API on :3001 and web on :5173
 ```
 
-Abre `http://localhost:5173`. Para la app de escritorio, en otra terminal:
+Open `http://localhost:5173`. For the desktop app, in another terminal:
 
 ```bash
 npm run dev:desktop
 ```
 
-Los usuarios de desarrollo están definidos en `lab-portal/backend/src/users.js`.
+Development users are defined in `lab-portal/backend/src/users.js`.
 
 ## Scripts
 
-Todos se ejecutan desde `lab-portal/`.
+Run all commands from `lab-portal/`.
 
-| Comando | Qué hace |
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | Levanta API y web juntos (`concurrently`) |
-| `npm run dev:api` | Solo la API Express en el puerto `3001` |
-| `npm run dev:web` | Solo Vite en el puerto `5173` |
-| `npm run dev:desktop` | Abre Electron cargando la UI de desarrollo |
-| `npm run start:api` | Inicia la API (modo no-dev) |
-| `npm test` | Ejecuta las pruebas del backend |
-| `npm run build:web` | Compila el frontend a `frontend/dist/` |
-| `npm run build:desktop` | Compila la web y empaqueta Electron en `dist-desktop/` |
+| `npm run dev` | Starts API and web together (`concurrently`) |
+| `npm run dev:api` | Express API only, on port `3001` |
+| `npm run dev:web` | Vite only, on port `5173` |
+| `npm run dev:desktop` | Opens Electron loading the dev UI |
+| `npm run start:api` | Starts the API (non-dev) |
+| `npm test` | Runs the backend tests |
+| `npm run build:web` | Builds the frontend into `frontend/dist/` |
+| `npm run build:desktop` | Builds the web app and packages Electron into `dist-desktop/` |
 
-La API y Vite escuchan en `0.0.0.0`, así que son accesibles desde otras máquinas de la red en `http://<IP_DEL_SERVIDOR>:5173`. Vite redirige `/api` hacia `http://127.0.0.1:3001`.
+The API and Vite listen on `0.0.0.0`, so they are reachable from other machines on the network at `http://<SERVER_IP>:5173`. Vite proxies `/api` to `http://127.0.0.1:3001`.
 
-La app empaquetada carga la UI desde `frontend/dist/` y llama a la API en `LAB_API_URL` (por defecto `http://127.0.0.1:3001`), así que la API debe estar corriendo (`npm run start:api`).
+The packaged app loads the UI from `frontend/dist/` and calls the API at `LAB_API_URL` (default `http://127.0.0.1:3001`), so the API must be running (`npm run start:api`).
 
-## Funcionalidades
+## Features
 
-- **Catálogo** de labs separado por pestañas (Linux, Windows, pruebas).
-- **Despliegue** con nombre único de stack: `lab-{usuario}-{slug}-{idcorto}`.
-- **Estados**: `queued`, `creating`, `ready`, `stopped`, `resetting`, `deleting`, `deleted`, `failed`.
-- **Acciones del ciclo de vida**: start, stop, reset y destroy.
-- **Guías de hardening** por máquina (cuentas y SSH, firewall, malware, sistema, aplicación, parches), basadas en `kill_chain_checklist-Oct2026.md`.
-- **Consola noVNC** cuando OpenStack la proporciona.
-- **Resumen de recursos** (vCPU, RAM, disco, instancias).
-- **Vista de administración** para despliegues, usuarios y salud de OpenStack.
+- **Lab catalog** split into tabs (Test, Linux, Windows).
+- **Deployments** with a unique stack name: `lab-{username}-{slug}-{shortid}`.
+- **Statuses**: `queued`, `creating`, `ready`, `stopped`, `resetting`, `deleting`, `deleted`, `failed`.
+- **Lifecycle actions**: start, stop, reset, and destroy.
+- **Per-machine hardening guides** (accounts and SSH, firewall, malware, system, application, patching), based on `kill_chain_checklist-Oct2026.md`.
+- **noVNC console** when OpenStack provides one.
+- **Resource summary** (vCPU, RAM, disk, instances).
+- **Admin view** for deployments, users, and OpenStack health.
 
-### Labs incluidos
+### Included Labs
 
-| Lab | Plataforma | Plantilla Heat |
+| Lab | Platform | Heat template |
 | --- | --- | --- |
 | Debian 13 Smoke Test | Test | `single-cirros.yaml` |
 | Wkst Ubuntu 24 | Linux | `mini-ccdc.yaml` (placeholder) |
@@ -112,11 +114,11 @@ La app empaquetada carga la UI desde `frontend/dist/` y llama a la API en `LAB_A
 | AD / DNS Server 2019 | Windows | `mini-ccdc.yaml` (placeholder) |
 | Web Server 2019 | Windows | `mini-ccdc.yaml` (placeholder) |
 
-`mini-ccdc.yaml` todavía no crea máquinas. Para desplegar alguno de esos labs de verdad, apúntalo a una plantilla funcional con `LAB_<SLUG>_HEAT_TEMPLATE` (por ejemplo, `LAB_CCDC_WKST_UBUNTU_24_HEAT_TEMPLATE=heat-templates/single-linux.yaml`).
+`mini-ccdc.yaml` does not create machines yet. To actually deploy one of those labs, point it at a working template with `LAB_<SLUG>_HEAT_TEMPLATE` (for example, `LAB_CCDC_WKST_UBUNTU_24_HEAT_TEMPLATE=heat-templates/single-linux.yaml`).
 
 ## API
 
-Todas las rutas, salvo `health` y `login`, requieren el header `Authorization: Bearer <token>`.
+Every route except `health` and `login` requires the `Authorization: Bearer <token>` header.
 
 ```text
 GET    /api/health
@@ -136,31 +138,31 @@ POST   /api/deployments/:deploymentId/stop
 POST   /api/deployments/:deploymentId/reset
 DELETE /api/deployments/:deploymentId
 
-GET    /api/admin/deployments               # rol admin
-GET    /api/admin/users                     # rol admin
-GET    /api/admin/openstack/health          # rol admin
+GET    /api/admin/deployments               # admin role
+GET    /api/admin/users                     # admin role
+GET    /api/admin/openstack/health          # admin role
 ```
 
-## Configuración
+## Configuration
 
-El backend lee `lab-portal/.env` al arrancar. Parte de `.env.example`.
+The backend reads `lab-portal/.env` on startup. Start from `.env.example`.
 
-### Generales
+### General
 
 ```bash
 PORT=3001
 HOST=0.0.0.0
 LAB_PROVIDER=mock                    # mock | openstack
 CORS_ORIGIN=http://localhost:5173,http://127.0.0.1:5173
-LAB_PORTAL_URL=http://127.0.0.1:5173 # URL que carga Electron
-LAB_API_URL=http://127.0.0.1:3001    # API que usa Electron
+LAB_PORTAL_URL=http://127.0.0.1:5173 # URL loaded by Electron
+LAB_API_URL=http://127.0.0.1:3001    # API used by Electron
 ```
 
-`CORS_ORIGIN=*` sirve para desarrollo, pero no debe usarse en producción.
+`CORS_ORIGIN=*` is fine for development but must not be used in production.
 
-### Conexión a OpenStack
+### OpenStack Connection
 
-Se recomienda autenticarse con una *application credential* de Keystone:
+Authenticating with a Keystone *application credential* is recommended:
 
 ```bash
 LAB_PROVIDER=openstack
@@ -172,50 +174,50 @@ OS_APPLICATION_CREDENTIAL_ID=<id>
 OS_APPLICATION_CREDENTIAL_SECRET=<secret>
 ```
 
-También se admite autenticación por contraseña (`OS_USERNAME`, `OS_PASSWORD`, `OS_PROJECT_NAME`, `OS_USER_DOMAIN_NAME`, `OS_PROJECT_DOMAIN_NAME`).
+Password authentication is also supported (`OS_USERNAME`, `OS_PASSWORD`, `OS_PROJECT_NAME`, `OS_USER_DOMAIN_NAME`, `OS_PROJECT_DOMAIN_NAME`).
 
-### Modo de despliegue
+### Deployment Mode
 
 ```bash
 LAB_OPENSTACK_DEPLOYMENT_MODE=auto   # auto | heat | nova
 ```
 
-- `auto`: intenta Heat; si Keystone no publica el servicio *orchestration*, despliega directamente con Nova los labs de una sola VM que definan `image`, `flavor` y `network`.
-- `heat`: solo Heat. Si Heat existe pero no aparece en el catálogo, define `LAB_HEAT_ENDPOINT`.
-- `nova`: solo Nova. Usa `LAB_NOVA_NETWORK` si el lab no define una red.
+- `auto`: tries Heat; if Keystone does not publish the *orchestration* service, single-VM labs that define `image`, `flavor`, and `network` are deployed directly with Nova.
+- `heat`: Heat only. If Heat exists but is missing from the catalog, set `LAB_HEAT_ENDPOINT`.
+- `nova`: Nova only. Use `LAB_NOVA_NETWORK` when the lab does not define a network.
 
-### Parámetros de las plantillas
+### Template Parameters
 
-Valores comunes:
+Common values:
 
 ```bash
-LAB_HEAT_IMAGE=<imagen-glance>
-LAB_HEAT_FLAVOR=<flavor-nova>
+LAB_HEAT_IMAGE=<glance-image>
+LAB_HEAT_FLAVOR=<nova-flavor>
 LAB_HEAT_KEY_NAME=<keypair>
-LAB_HEAT_EXTERNAL_NETWORK=<red-externa>
+LAB_HEAT_EXTERNAL_NETWORK=<external-network>
 LAB_HEAT_TIMEOUT_MINS=60
 LAB_HEAT_DISABLE_ROLLBACK=false
 LAB_STACK_POLL_INTERVAL_MS=5000
 ```
 
-Cada parámetro se busca en este orden, de más a menos específico:
+Each parameter is resolved in this order, from most to least specific:
 
 1. `LAB_<SLUG>_HEAT_PARAMETERS` (JSON)
-2. `LAB_HEAT_PARAMETERS` (JSON global)
-3. `LAB_<SLUG>_PARAM_<PARAM>`, por ejemplo `LAB_CCDC_SPLUNK_PARAM_FLAVOR`
-4. `LAB_<PLATAFORMA>_PARAM_<PARAM>`, por ejemplo `LAB_LINUX_PARAM_IMAGE`
-5. Alias globales como `LAB_HEAT_IMAGE` u `OS_IMAGE`
-6. Valores por defecto definidos en el catálogo
+2. `LAB_HEAT_PARAMETERS` (global JSON)
+3. `LAB_<SLUG>_PARAM_<PARAM>`, for example `LAB_CCDC_SPLUNK_PARAM_FLAVOR`
+4. `LAB_<PLATFORM>_PARAM_<PARAM>`, for example `LAB_LINUX_PARAM_IMAGE`
+5. Global aliases such as `LAB_HEAT_IMAGE` or `OS_IMAGE`
+6. Defaults defined in the catalog
 
-Ejemplo: el lab Ecom Ubuntu 24 espera la imagen `ecom` en Glance y el flavor `ecom-3c-4g-50g`:
+Example: the Ecom Ubuntu 24 lab expects the `ecom` image in Glance and the `ecom-3c-4g-50g` flavor:
 
 ```bash
 openstack flavor create ecom-3c-4g-50g --vcpus 3 --ram 4096 --disk 50
 ```
 
-`.env.example` incluye más ejemplos comentados (smoke test con Debian 13 y Splunk sobre Oracle Linux 9).
+`.env.example` includes more commented examples (a Debian 13 smoke test and Splunk on Oracle Linux 9).
 
-## Pruebas
+## Testing
 
 ```bash
 cd lab-portal
@@ -223,26 +225,26 @@ npm test
 npm run build:web
 ```
 
-Las pruebas (`backend/scripts/test.js`) cubren el proveedor mock, la autenticación de desarrollo, la extracción de parámetros Heat, la autenticación en Keystone y el fallback a Nova, usando un `fetch` simulado. No requieren una nube real.
+The tests (`backend/scripts/test.js`) cover the mock provider, development auth, Heat parameter extraction, Keystone authentication, and the Nova fallback, using a stubbed `fetch`. No real cloud is required.
 
-## Seguridad
+## Security
 
-- No pongas credenciales de OpenStack, tokens ni secretos de Heat en `frontend/` ni en `electron/`.
-- Las plantillas Heat solo se cargan desde el catálogo del servidor, y la ruta debe estar dentro del repositorio. El usuario nunca envía rutas de plantillas.
-- Cada usuario solo ve sus propios despliegues; el rol `admin` ve todos.
-- Mantén `CORS_ORIGIN` restringido en producción.
-- `.env` y `.env.*` están en `.gitignore`. Guarda los secretos ahí o en un gestor de secretos.
-- Los usuarios y sesiones actuales son **solo para desarrollo**: están en memoria y las contraseñas están en texto plano en `users.js`.
+- Do not put OpenStack credentials, tokens, or Heat secrets in `frontend/` or `electron/`.
+- Heat templates are loaded only from the server-side catalog, and the path must stay inside the repository. Users never send template paths.
+- Each user sees only their own deployments; the `admin` role sees all of them.
+- Keep `CORS_ORIGIN` narrow in production.
+- `.env` and `.env.*` are in `.gitignore`. Keep secrets there or in a secret manager.
+- The current users and sessions are **development only**: they live in memory and passwords are stored in plain text in `users.js`.
 
-## Estado y próximos pasos
+## Status and Next Steps
 
-Proyecto en fase MVP (`v0.1.0`). Pendiente:
+The project is at MVP stage (`v0.1.0`). Still to do:
 
-1. Persistir usuarios y despliegues en SQLite.
-2. Autenticación real y contraseñas con hash.
-3. Limpieza automática por TTL y límites por usuario.
-4. Plantilla `mini-ccdc.yaml` multi-VM completa (redes DMZ/interna, router, firewalls).
-5. Allowlist más estricta de plantillas Heat.
-6. Integración con Guacamole/noVNC para acceso SSH/RDP desde el portal.
+1. Persist users and deployments in SQLite.
+2. Real authentication and hashed passwords.
+3. Automatic TTL cleanup and per-user limits.
+4. A complete multi-VM `mini-ccdc.yaml` template (DMZ/internal networks, router, firewalls).
+5. A stricter allowlist for Heat templates.
+6. Guacamole/noVNC integration for SSH/RDP access from the portal.
 
-Más detalle en [`lab-portal/README.md`](lab-portal/README.md) y en [`openstack-lab-portal-instructions.md`](openstack-lab-portal-instructions.md).
+More detail in [`lab-portal/README.md`](lab-portal/README.md) and [`openstack-lab-portal-instructions.md`](openstack-lab-portal-instructions.md).
